@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Runtime logs & local state
+*.log
+snapshots/
+blender_stats.json
+agy_quota.json
+weather_location.json
+config.json
+
+# Android platform-tools binaries (install via winget or download locally)
+tools/platform-tools/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

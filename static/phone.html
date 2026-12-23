@@ -1,0 +1,2000 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>PC OLED Dashboard</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #070a0f;
+      --surface-2: #0c121b;
+      --border: #1b2432;
+      --divider: #141c27;
+      --text: #eef3f8;
+      --muted: #8493a5;
+      --dim: #546375;
+      --cpu: #38bdf8;
+      --gpu: #34d399;
+      --ram: #a78bfa;
+      --disk-c: #fbbf24;
+      --disk-d: #fb923c;
+      --cam: #fb7185;
+      --hot: #f87171;
+      --shift-x: 0px;
+      --shift-y: 0px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      overflow: hidden;
+    }
+
+    /* Unified 3-column × 3-row laser-aligned grid (Row 1 Clock + Weather ALWAYS pinned) */
+    .board {
+      width: 100%;
+      height: 100dvh;
+      max-height: 100dvh;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: 62px minmax(0, 1fr);
+      gap: 7px;
+      padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      transform: translate3d(var(--shift-x), var(--shift-y), 0);
+      transition: transform 2s ease;
+      overflow: hidden;
+    }
+
+    .mode-grid {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+    }
+    .mode-grid.hidden { display: none; }
+
+    .mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 8px;
+      border-radius: 999px;
+      border: 1px solid #263345;
+      background: #0d1420;
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      line-height: 1.35;
+    }
+    .mode-pill.agy { border-color: #38bdf8; color: #7dd3fc; background: #091a29; }
+    .mode-pill.game { border-color: #fb7185; color: #fda4af; background: #260d14; }
+    .mode-pill.obs { border-color: #94a3b8; color: #f1f5f9; background: #111827; }
+    .mode-pill.browser { border-color: #60a5fa; color: #bfdbfe; background: #0c1b30; }
+    .mode-pill.ai { border-color: #ff9a00; color: #fed7aa; background: #261405; }
+    .mode-pill.blender { border-color: #ea7600; color: #fdba74; background: #241306; }
+    .mode-pill.locked { border-color: #fbbf24; color: #fde68a; }
+
+    .browser-title {
+      font-size: clamp(18px, 2.5vw, 23px);
+      font-weight: 800;
+      color: #f8fafc;
+      line-height: 1.25;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .browser-meta {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      font-size: 13.5px;
+      color: #9aa9bc;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .browser-meta b { color: #93c5fd; font-weight: 800; }
+
+    .creative-file {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fde68a;
+      line-height: 1.25;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .agy-badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #0b2235;
+      color: #7dd3fc;
+      border: 1px solid #1e3a5f;
+      white-space: nowrap;
+    }
+    .agy-badge.run { background: #09261d; color: #6ee7b7; border-color: #14532d; }
+
+    .sys-mini-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      padding-bottom: 3px;
+      border-bottom: 1px solid var(--divider);
+      flex-shrink: 0;
+    }
+    .sys-mini {
+      background: var(--surface-2);
+      border: 1px solid #172130;
+      border-radius: 6px;
+      padding: 3px 6px;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 5px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .sys-mini .k { font-size: 11px; color: var(--muted); line-height: 1; }
+    .sys-mini .v { font-size: 13.5px; font-weight: 800; line-height: 1; }
+
+    #agyPeriphList { gap: 2px !important; margin-top: 1px; }
+    #agyPeriphList .periph-item { gap: 2px; }
+    #agyPeriphList .periph-top { font-size: 12px; }
+    #agyPeriphList .bar-bg { height: 4px; }
+
+    .agy-note {
+      font-size: 12px;
+      color: var(--muted);
+      border-top: 1px solid var(--divider);
+      padding-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-shrink: 0;
+    }
+
+    .quota-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      gap: 6px;
+    }
+    .quota-meta b { color: var(--text); font-weight: 700; }
+
+    .span-2 { grid-column: span 2; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    /* Row 1: Clock + Date (2 cols) | Weather (1 col) */
+    .clock-card {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 13px;
+    }
+
+    .app-badge {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .app-badge.agy {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+    }
+    .app-badge svg,
+    .app-badge img {
+      width: 42px;
+      height: 42px;
+      display: block;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .big-clock {
+      font-size: clamp(26px, 4.4vw, 38px);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: 0.03em;
+      font-variant-numeric: tabular-nums;
+      color: #f8fafc;
+      white-space: nowrap;
+    }
+
+    .date-box {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .date-main {
+      font-size: clamp(14px, 1.95vw, 16px);
+      font-weight: 700;
+      color: #e2e8f0;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .date-sub {
+      font-size: 12.5px;
+      color: #9aa9bc;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #475569;
+      flex-shrink: 0;
+    }
+    .dot.ok { background: var(--gpu); box-shadow: 0 0 6px rgba(52, 211, 153, 0.7); }
+    .dot.err { background: var(--hot); }
+
+    .weather-card {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 11px;
+      cursor: pointer;
+    }
+
+    .weather-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .w-temp {
+      font-size: clamp(24px, 3.6vw, 32px);
+      font-weight: 800;
+      line-height: 1;
+      color: #fde68a;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .w-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .w-desc {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+
+    .w-city {
+      font-size: 12px;
+      color: #9aa9bc;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .weather-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.25;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .weather-right b { color: var(--text); font-weight: 700; }
+
+    /* Shared Card Header */
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .label {
+      font-size: 13.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+
+    .sub {
+      font-size: 12.5px;
+      color: #8ea0b5;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Row 2: CPU / GPU / RAM */
+    .hero-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-height: 0;
+      flex: 1;
+    }
+
+    .pct-wrap {
+      display: flex;
+      align-items: baseline;
+      flex-shrink: 0;
+    }
+
+    .big-num {
+      font-size: clamp(26px, 4.2vw, 38px);
+      font-weight: 800;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    .unit {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-left: 2px;
+    }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, auto);
+      gap: 4px 10px;
+      font-size: 13px;
+      color: #9aa9bc;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .kv-grid b { color: var(--text); font-weight: 700; margin-left: 2px; }
+
+    .spark {
+      width: 100%;
+      height: 26px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    /* RAM & GPU Fan card */
+    .ram-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .ram-big {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .ram-avail {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .bar-bg {
+      width: 100%;
+      height: 6px;
+      border-radius: 99px;
+      background: #141b24;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      width: 0%;
+      transition: width 0.45s ease;
+    }
+
+    .mini-rows {
+      border-top: 1px solid var(--divider);
+      padding-top: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .kv-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      gap: 6px;
+    }
+    .kv-row .k { color: var(--muted); }
+    .kv-row .v { color: var(--text); font-weight: 700; }
+
+    /* Row 3: Disks | Net & Procs | Embedded Camera */
+    .disk-list {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 7px;
+      flex: 1;
+      min-height: 0;
+    }
+    .disk-item {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .disk-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .disk-name {
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .disk-meta {
+      color: #e2e8f0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .disk-io {
+      border-top: 1px solid var(--divider);
+      padding-top: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      color: #9aa9bc;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .disk-io b { color: var(--text); font-weight: 700; margin-left: 2px; }
+
+    .net-pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .net-box {
+      background: var(--surface-2);
+      border: 1px solid #172130;
+      border-radius: 7px;
+      padding: 4px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+    .net-lbl { font-size: 12px; color: #9aa9bc; white-space: nowrap; }
+    .net-val {
+      font-size: 14.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .proc-list {
+      border-top: 1px solid var(--divider);
+      padding-top: 4px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 2px;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .proc-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      color: #b7c3d0;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+    .proc-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .proc-mem { color: var(--muted); flex-shrink: 0; }
+
+    /* Peripherals Battery Card */
+    .periph-list {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      flex: 1;
+      min-height: 0;
+      margin-top: 2px;
+    }
+    .periph-item {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .periph-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .periph-name {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .periph-kind {
+      font-weight: 800;
+      color: var(--text);
+      flex-shrink: 0;
+    }
+    .periph-model {
+      color: #8ea0b5;
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .periph-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .periph-status {
+      font-size: 12px;
+      color: #9aa9bc;
+    }
+    .periph-pct {
+      font-weight: 800;
+      font-size: 13.5px;
+      min-width: 36px;
+      text-align: right;
+    }
+
+    /* Portrait fallback */
+    @media (orientation: portrait) {
+      html, body { overflow-y: auto; }
+      .board {
+        height: auto;
+        max-height: none;
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+      }
+      .mode-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+        height: auto;
+      }
+      .span-2 { grid-column: auto; }
+      .card { height: auto; min-height: 92px; }
+      .cam-body { min-height: 150px; }
+      .clock-card, .weather-card { padding: 10px 12px; }
+      .app-badge svg, .app-badge img { width: 26px; height: 26px; }
+      .clock-card { gap: 6px; }
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid #334155;
+      color: #f8fafc;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      z-index: 99;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="board" id="board">
+    <!-- Row 1 Col 1-2: Clock + Date -->
+    <div class="card clock-card span-2" ondblclick="toggleFull()" title="双击切换全屏">
+      <div class="big-clock" id="clock">--:--:--</div>
+      <div class="app-badge" id="appBadge" onclick="event.stopPropagation(); cycleModeLock();" title="当前模式标识（点击切换锁定）">
+        <span id="appBadgeIcon"></span>
+      </div>
+      <div class="date-box">
+        <div class="date-main"><span id="dateFull">----年--月--日</span> <span id="weekday" style="color:#7dd3fc">--</span></div>
+        <div class="date-sub">
+          <span class="dot" id="connDot"></span>
+          <span id="hostLabel">连接中...</span>
+          <span>·</span>
+          <span id="uptimeLabel">运行 --</span>
+          <span class="mode-pill" id="modePill" onclick="event.stopPropagation(); cycleModeLock();" title="点击切换 自动 / 锁定硬件 / 锁定AGY">自动 · 硬件</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 1 Col 3: Weather -->
+    <div class="card weather-card" onclick="requestPhoneLocation(true)" title="点击更新定位天气">
+      <div class="weather-left">
+        <span class="w-temp" id="wTemp">--°</span>
+        <div class="w-text">
+          <div class="w-desc" id="wDesc">获取中</div>
+          <div class="w-city" id="wCity">--</div>
+        </div>
+      </div>
+      <div class="weather-right">
+        <div>体感 <b id="wFeels">--</b> · 湿 <b id="wHum">--</b></div>
+        <div>风 <b id="wWind">--</b> · <b id="wRange">--/--°</b></div>
+      </div>
+    </div>
+
+    <!-- Mode: Default Hardware Monitor (Rows 2-3) -->
+    <div class="mode-grid" id="mode-default">
+    <!-- Row 2 Col 1: CPU -->
+    <div class="card">
+      <div class="card-head">
+        <span class="label" style="color:var(--cpu)">CPU 处理器</span>
+        <span class="sub" id="cpuName">--</span>
+      </div>
+      <div class="hero-row">
+        <div class="pct-wrap"><span class="big-num" id="cpuPct" style="color:var(--cpu)">--</span><span class="unit">%</span></div>
+        <div class="kv-grid">
+          <span>频率<b id="cpuFreqMhz">--</b></span>
+          <span>频率_G<b id="cpuFreqG">--</b></span>
+          <span>温度<b id="cpuTemp">--</b></span>
+          <span>功耗<b id="cpuPower">--</b></span>
+        </div>
+      </div>
+      <canvas class="spark" id="cpuChart" width="260" height="28"></canvas>
+    </div>
+
+    <!-- Row 2 Col 2: GPU -->
+    <div class="card">
+      <div class="card-head">
+        <span class="label" style="color:var(--gpu)">GPU 显卡</span>
+        <span class="sub" id="gpuName">--</span>
+      </div>
+      <div class="hero-row">
+        <div class="pct-wrap"><span class="big-num" id="gpuPct" style="color:var(--gpu)">--</span><span class="unit">%</span></div>
+        <div class="kv-grid">
+          <span>频率<b id="gpuFreqMhz">--</b></span>
+          <span>频率_G<b id="gpuFreqG">--</b></span>
+          <span>温度<b id="gpuTemp">--</b></span>
+          <span>功耗<b id="gpuPower">--</b></span>
+        </div>
+      </div>
+      <canvas class="spark" id="gpuChart" width="260" height="28"></canvas>
+    </div>
+
+    <!-- Row 2 Col 3: RAM only -->
+    <div class="card">
+      <div class="card-head">
+        <span class="label" style="color:var(--ram)">内存 RAM</span>
+        <span class="sub" id="ramPctLabel">--%</span>
+      </div>
+      <div class="hero-row">
+        <div class="pct-wrap"><span class="big-num" id="ramPctBig" style="color:var(--ram)">--</span><span class="unit">%</span></div>
+        <div class="kv-grid">
+          <span>利用率<b id="ramUtilVal">--</b></span>
+          <span>总内存<b id="ramTotalVal">--</b></span>
+          <span>可用<b id="ramAvailVal">--</b></span>
+          <span>频率<b id="ramSpeedVal">--</b></span>
+        </div>
+      </div>
+      <div class="bar-bg" style="margin-bottom:6px"><div class="bar-fill" id="ramBar" style="background:var(--ram)"></div></div>
+    </div>
+
+    <!-- Row 3 Col 1: Disks C + D + Read/Write -->
+    <div class="card">
+      <div class="card-head">
+        <span class="label" style="color:var(--disk-c)">磁盘存储 (C / D)</span>
+        <span class="sub" id="diskCount">--</span>
+      </div>
+      <div class="disk-list" id="diskList">
+        <div class="disk-meta">读取磁盘中...</div>
+      </div>
+      <div class="disk-io">
+        <span>读<b id="diskRead">--</b></span>
+        <span>写<b id="diskWrite">--</b></span>
+      </div>
+    </div>
+
+    <!-- Row 3 Col 2: Network & Top Processes -->
+    <div class="card">
+      <div class="card-head">
+        <span class="label">网络 & 占用 TOP</span>
+        <span class="sub">实时速率</span>
+      </div>
+      <div class="net-pair">
+        <div class="net-box">
+          <div class="net-lbl">↓ 下行</div>
+          <div class="net-val" id="netDown" style="color:#7dd3fc">--</div>
+        </div>
+        <div class="net-box">
+          <div class="net-lbl">↑ 上行</div>
+          <div class="net-val" id="netUp" style="color:#6ee7b7">--</div>
+        </div>
+      </div>
+      <div class="proc-list" id="procList">
+        <div class="proc-row"><span>读取进程...</span></div>
+      </div>
+    </div>
+
+    <!-- Row 3 Col 3: Peripheral Batteries (Headset / Mouse / Keyboard) -->
+    <div class="card">
+      <div class="card-head">
+        <span class="label" style="color:#67e8f9">外设电量</span>
+        <span class="sub">实时状态</span>
+      </div>
+      <div class="periph-list" id="periphList">
+        <div class="periph-top"><span class="periph-status">读取设备电量中...</span></div>
+      </div>
+    </div>
+    </div>
+
+    <!-- Mode: AGY (Antigravity) Context & Usage Monitor (Rows 2-3) -->
+    <div class="mode-grid hidden" id="mode-agy">
+      <!-- Row 2 Col 1: Current Model & Speed -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#38bdf8">AGY 当前会话</span>
+          <span class="agy-badge" id="agyStatus">--</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="agyTps" style="color:#38bdf8">--</span><span class="unit">TPS</span></div>
+          <div class="kv-grid">
+            <span>均速<b id="agyAvgTps">--</b></span>
+            <span>费用<b id="agyCost">--</b></span>
+            <span>耗时<b id="agyTtft">--</b></span>
+            <span>轮/步<b id="agyRoundReq">--</b></span>
+          </div>
+        </div>
+        <div class="agy-note" id="agyModel">模型: --</div>
+      </div>
+
+      <!-- Row 2 Col 2: Context Window -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#34d399">上下文窗口</span>
+          <span class="sub" id="agyCtxUpdated">剩余容量</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="agyCtxPct" style="color:#34d399">--</span><span class="unit">%</span></div>
+          <div class="kv-grid">
+            <span>已用<b id="agyCtxUsed">--</b></span>
+            <span>剩余<b id="agyCtxRem">--</b></span>
+            <span>上限<b id="agyCtxMax">--</b></span>
+            <span>剩余比<b id="agyCtxRemPct">--</b></span>
+          </div>
+        </div>
+        <div class="bar-bg" style="margin-bottom:4px"><div class="bar-fill" id="agyCtxBar" style="background:#34d399"></div></div>
+      </div>
+
+      <!-- Row 2 Col 3: Cache Hit Rate -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#a78bfa">缓存命中率</span>
+          <span class="sub">当前会话</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="agyCachePct" style="color:#a78bfa">--</span><span class="unit">%</span></div>
+          <div class="kv-grid">
+            <span>命中<b id="agyCacheTok">--</b></span>
+            <span>输入<b id="agyInTok">--</b></span>
+            <span>输出<b id="agyOutTok">--</b></span>
+            <span>总计<b id="agyTotTok">--</b></span>
+          </div>
+        </div>
+        <div class="bar-bg" style="margin-bottom:4px"><div class="bar-fill" id="agyCacheBar" style="background:#a78bfa"></div></div>
+      </div>
+
+      <!-- Row 3 Col 1: 5-Hour Quota -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#fbbf24">5 小时额度剩余</span>
+          <span class="sub" id="agy5hReset">重置 --</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="agy5hPct" style="color:#fbbf24">--</span><span class="unit">%</span></div>
+          <div class="kv-grid">
+            <span>状态<b id="agy5hStatus">待接入</b></span>
+            <span>更新<b id="agy5hUpd">--</b></span>
+          </div>
+        </div>
+        <div class="bar-bg" style="margin-bottom:2px"><div class="bar-fill" id="agy5hBar" style="background:#fbbf24"></div></div>
+        <div class="agy-note" id="agy5hNote">需官方/插件导出快照，未读取内部凭证</div>
+      </div>
+
+      <!-- Row 3 Col 2: Weekly Quota -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#fb923c">周额度剩余</span>
+          <span class="sub" id="agyWkReset">重置 --</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="agyWkPct" style="color:#fb923c">--</span><span class="unit">%</span></div>
+          <div class="kv-grid">
+            <span>状态<b id="agyWkStatus">待接入</b></span>
+            <span>更新<b id="agyWkUpd">--</b></span>
+          </div>
+        </div>
+        <div class="bar-bg" style="margin-bottom:2px"><div class="bar-fill" id="agyWkBar" style="background:#fb923c"></div></div>
+        <div class="agy-note" id="agyWkNote">支持 agy_quota.json 实时同步展示</div>
+      </div>
+
+      <!-- Row 3 Col 3: Compact Hardware & Peripheral Battery -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#67e8f9">硬件 & 外设电量</span>
+          <span class="sub">常驻速览</span>
+        </div>
+        <div class="sys-mini-row">
+          <div class="sys-mini"><span class="k">CPU</span><span class="v" id="miniCpu" style="color:var(--cpu)">--%</span></div>
+          <div class="sys-mini"><span class="k">GPU</span><span class="v" id="miniGpu" style="color:var(--gpu)">--%</span></div>
+          <div class="sys-mini"><span class="k">RAM</span><span class="v" id="miniRam" style="color:var(--ram)">--%</span></div>
+        </div>
+        <div class="periph-list" id="agyPeriphList" style="gap:4px">
+          <div class="periph-top"><span class="periph-status">读取电量...</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mode: Game Immersive Mode with ETW FPS (Rows 2-3) -->
+    <div class="mode-grid hidden" id="mode-game">
+      <!-- Row 2 Col 1: FPS -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#fb7185">实时帧率 FPS</span>
+          <span class="agy-badge" id="gameFpsStatus">待进入</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="gameFps" style="color:#fb7185">--</span><span class="unit">FPS</span></div>
+          <div class="kv-grid">
+            <span>1% Low<b id="gameLow1">--</b></span>
+            <span>帧时间<b id="gameFt">--</b></span>
+          </div>
+        </div>
+        <div class="agy-note" id="gameName">游戏: --</div>
+      </div>
+
+      <!-- Row 2 Col 2: GPU -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:var(--gpu)">GPU 显卡</span>
+          <span class="sub" id="gameGpuName">--</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="gameGpuPct" style="color:var(--gpu)">--</span><span class="unit">%</span></div>
+          <div class="kv-grid">
+            <span>频率<b id="gameGpuMhz">--</b></span>
+            <span>频率_G<b id="gameGpuG">--</b></span>
+            <span>温度<b id="gameGpuTemp">--</b></span>
+            <span>功耗<b id="gameGpuPwr">--</b></span>
+          </div>
+        </div>
+        <div class="bar-bg" style="margin-bottom:2px"><div class="bar-fill" id="gameGpuBar" style="background:var(--gpu)"></div></div>
+      </div>
+
+      <!-- Row 2 Col 3: CPU & RAM -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:var(--cpu)">CPU & 内存</span>
+          <span class="sub" id="gameCpuG">--</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="gameCpuPct" style="color:var(--cpu)">--</span><span class="unit">%</span></div>
+          <div class="kv-grid">
+            <span>内存%<b id="gameRamPct">--</b></span>
+            <span>可用<b id="gameRamAvail">--</b></span>
+            <span>CPU频<b id="gameCpuMhz">--</b></span>
+            <span>总内存<b id="gameRamTot">--</b></span>
+          </div>
+        </div>
+        <div class="bar-bg" style="margin-bottom:2px"><div class="bar-fill" id="gameRamBar" style="background:var(--ram)"></div></div>
+      </div>
+
+      <!-- Row 3 Col 1: GPU Thermal Hero -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#fbbf24">显卡温度 & 功耗</span>
+          <span class="sub">实时监控</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="gameTempBig" style="color:#34d399">--</span><span class="unit">°C</span></div>
+          <div class="pct-wrap"><span class="big-num" id="gamePwrBig" style="color:#fbbf24;font-size:clamp(22px,3.4vw,30px)">--</span><span class="unit">W</span></div>
+        </div>
+        <div class="agy-note">NVIDIA FrameViewSDK ETW 零注入采集</div>
+      </div>
+
+      <!-- Row 3 Col 2: Network -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#7dd3fc">实时网络</span>
+          <span class="sub">游戏带宽</span>
+        </div>
+        <div class="net-pair" style="margin:auto 0">
+          <div class="net-box">
+            <div class="net-lbl">↓ 下行</div>
+            <div class="net-val" id="gameNetDown" style="color:#7dd3fc;font-size:15px">--</div>
+          </div>
+          <div class="net-box">
+            <div class="net-lbl">↑ 上行</div>
+            <div class="net-val" id="gameNetUp" style="color:#6ee7b7;font-size:15px">--</div>
+          </div>
+        </div>
+        <div class="agy-note">低干扰纯黑模式</div>
+      </div>
+
+      <!-- Row 3 Col 3: Peripherals -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#67e8f9">外设电量</span>
+          <span class="sub">实时状态</span>
+        </div>
+        <div class="periph-list" id="gamePeriphList">
+          <div class="periph-top"><span class="periph-status">读取电量...</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mode: OBS Studio (Rows 2-3) -->
+    <div class="mode-grid hidden" id="mode-obs">
+      <!-- Row 2 Col 1: OBS Status -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#f1f5f9">OBS Studio</span>
+          <span class="agy-badge" id="obsStatus">待打开</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="obsMem" style="color:#e2e8f0;font-size:clamp(22px,3.2vw,30px)">--</span><span class="unit">MB</span></div>
+          <div class="kv-grid">
+            <span>CPU<b id="obsCpu">--</b></span>
+            <span>内存%<b id="obsRamPct">--</b></span>
+          </div>
+        </div>
+        <div class="agy-note" id="obsTitle">切到 OBS 自动显示推流/录制负载</div>
+      </div>
+
+      <!-- Row 2 Col 2: Upload Bandwidth Hero -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#6ee7b7">推流上行带宽</span>
+          <span class="sub">实时速率</span>
+        </div>
+        <div class="net-pair" style="margin:auto 0">
+          <div class="net-box">
+            <div class="net-lbl">↑ 上行</div>
+            <div class="net-val" id="obsNetUp" style="color:#6ee7b7;font-size:16px">--</div>
+          </div>
+          <div class="net-box">
+            <div class="net-lbl">↓ 下行</div>
+            <div class="net-val" id="obsNetDown" style="color:#7dd3fc;font-size:14px">--</div>
+          </div>
+        </div>
+        <div class="agy-note">WebSocket 未开启，显示系统级实时带宽</div>
+      </div>
+
+      <!-- Row 2 Col 3: GPU Encoder Load -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:var(--gpu)">GPU 编码负载</span>
+          <span class="sub" id="obsVram">--</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="obsGpuPct" style="color:var(--gpu)">--</span><span class="unit">%</span></div>
+          <div class="kv-grid">
+            <span>温度<b id="obsGpuTemp">--</b></span>
+            <span>功耗<b id="obsGpuPwr">--</b></span>
+            <span>频率<b id="obsGpuMhz">--</b></span>
+            <span>频率_G<b id="obsGpuG">--</b></span>
+          </div>
+        </div>
+        <div class="bar-bg" style="margin-bottom:2px"><div class="bar-fill" id="obsGpuBar" style="background:var(--gpu)"></div></div>
+      </div>
+
+      <!-- Row 3 Col 1: Recording Disks & Write Rate -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:var(--disk-c)">录制空间 & 写入</span>
+          <span class="sub">防爆盘</span>
+        </div>
+        <div class="disk-list" id="obsDiskList"></div>
+        <div class="disk-io">
+          <span>读<b id="obsDiskRead">--</b></span>
+          <span>写<b id="obsDiskWrite">--</b></span>
+        </div>
+      </div>
+
+      <!-- Row 3 Col 2: RAM & CPU Freq -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:var(--ram)">内存 & 处理器</span>
+          <span class="sub" id="obsRamAvail">可用 --G</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="obsRamBig" style="color:var(--ram)">--</span><span class="unit">%</span></div>
+          <div class="kv-grid">
+            <span>已用<b id="obsRamUsed">--</b></span>
+            <span>总内存<b id="obsRamTot">--</b></span>
+            <span>CPU频<b id="obsCpuG">--</b></span>
+            <span>内存频<b id="obsRamSpd">--</b></span>
+          </div>
+        </div>
+        <div class="bar-bg" style="margin-bottom:2px"><div class="bar-fill" id="obsRamBar" style="background:var(--ram)"></div></div>
+      </div>
+
+      <!-- Row 3 Col 3: Peripherals -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#67e8f9">外设电量</span>
+          <span class="sub">实时状态</span>
+        </div>
+        <div class="periph-list" id="obsPeriphList"></div>
+      </div>
+    </div>
+
+    <!-- Mode: Browser (Chrome / Edge / Firefox / Brave) (Rows 2-3) -->
+    <div class="mode-grid hidden" id="mode-browser">
+      <!-- Row 2 Col 1-2: Active Tab & Memory -->
+      <div class="card span-2">
+        <div class="card-head">
+          <span class="label" style="color:#60a5fa" id="brAppLabel">浏览器 · Chrome</span>
+          <span class="sub" id="brProcMeta">-- 进程</span>
+        </div>
+        <div style="margin:auto 0;display:flex;flex-direction:column;gap:8px;min-width:0">
+          <div class="browser-title" id="brTitle">当前无活动标签页</div>
+          <div class="browser-meta">
+            <span>标签页 <b id="brTabs">--</b></span>
+            <span>总内存 <b id="brMemGb">-- GB</b></span>
+            <span>占比 <b id="brMemPct">--%</b></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2 Col 3: Network Hero -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#7dd3fc">实时网络</span>
+          <span class="sub">网页 / 下载</span>
+        </div>
+        <div class="net-pair" style="margin:auto 0;grid-template-columns:1fr;gap:6px">
+          <div class="net-box">
+            <div class="net-lbl">↓ 下行速率</div>
+            <div class="net-val" id="brNetDown" style="color:#7dd3fc;font-size:17px">--</div>
+          </div>
+          <div class="net-box">
+            <div class="net-lbl">↑ 上行速率</div>
+            <div class="net-val" id="brNetUp" style="color:#6ee7b7;font-size:15px">--</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 3 Col 1: CPU & RAM -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:var(--cpu)">CPU & 内存</span>
+          <span class="sub" id="brRamAvail">可用 --G</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="brCpuPct" style="color:var(--cpu)">--</span><span class="unit">%</span></div>
+          <div class="kv-grid">
+            <span>内存%<b id="brRamPct">--</b></span>
+            <span>已用<b id="brRamUsed">--</b></span>
+            <span>CPU频<b id="brCpuG">--</b></span>
+            <span>总内存<b id="brRamTot">--</b></span>
+          </div>
+        </div>
+        <div class="bar-bg" style="margin-bottom:2px"><div class="bar-fill" id="brRamBar" style="background:var(--ram)"></div></div>
+      </div>
+
+      <!-- Row 3 Col 2: GPU Video/WebGL -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:var(--gpu)">GPU 视频 / 渲染</span>
+          <span class="sub" id="brGpuG">--</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="brGpuPct" style="color:var(--gpu)">--</span><span class="unit">%</span></div>
+          <div class="kv-grid">
+            <span>温度<b id="brGpuTemp">--</b></span>
+            <span>功耗<b id="brGpuPwr">--</b></span>
+            <span>频率<b id="brGpuMhz">--</b></span>
+            <span>状态<b style="color:var(--gpu)">硬解</b></span>
+          </div>
+        </div>
+        <div class="bar-bg" style="margin-bottom:2px"><div class="bar-fill" id="brGpuBar" style="background:var(--gpu)"></div></div>
+      </div>
+
+      <!-- Row 3 Col 3: Peripherals -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#67e8f9">外设电量</span>
+          <span class="sub">实时状态</span>
+        </div>
+        <div class="periph-list" id="brPeriphList"></div>
+      </div>
+    </div>
+
+    <!-- Mode: Adobe Illustrator (NO network card; shows real file size & format!) -->
+    <div class="mode-grid hidden" id="mode-ai">
+      <!-- Row 2 Col 1-2: File Name, Size, Format -->
+      <div class="card span-2">
+        <div class="card-head">
+          <span class="label" style="color:#ff9a00">Adobe Illustrator · 当前文档</span>
+          <span class="agy-badge" id="aiFmtBadge">--</span>
+        </div>
+        <div style="margin:auto 0;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0">
+          <div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:4px">
+            <div class="browser-title" id="aiFileName" style="color:#fed7aa">未检测到文档</div>
+            <div class="browser-meta">
+              <span>格式 <b id="aiFmt" style="color:#ff9a00">--</b></span>
+              <span>缩放/色彩 <b id="aiZoom">--</b></span>
+              <span>自身内存 <b id="aiProcMem">--</b></span>
+            </div>
+          </div>
+          <div style="text-align:right;flex-shrink:0">
+            <div class="sub">文件大小</div>
+            <div class="big-num" id="aiFileSize" style="color:#ff9a00;font-size:clamp(22px,3.2vw,30px)">--</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2 Col 3: GPU Acceleration -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:var(--gpu)">GPU 加速</span>
+          <span class="sub" id="aiGpuG">--</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="aiGpuPct" style="color:var(--gpu)">--</span><span class="unit">%</span></div>
+          <div class="kv-grid">
+            <span>温度<b id="aiGpuTemp">--</b></span>
+            <span>功耗<b id="aiGpuPwr">--</b></span>
+            <span>频率<b id="aiGpuMhz">--</b></span>
+            <span>显存<b id="aiVram">--</b></span>
+          </div>
+        </div>
+        <div class="bar-bg" style="margin-bottom:2px"><div class="bar-fill" id="aiGpuBar" style="background:var(--gpu)"></div></div>
+      </div>
+
+      <!-- Row 3 Col 1: CPU & RAM -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:var(--cpu)">CPU & 内存</span>
+          <span class="sub" id="aiRamAvail">可用 --G</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="aiCpuPct" style="color:var(--cpu)">--</span><span class="unit">%</span></div>
+          <div class="kv-grid">
+            <span>内存%<b id="aiRamPct">--</b></span>
+            <span>已用<b id="aiRamUsed">--</b></span>
+            <span>CPU频<b id="aiCpuG">--</b></span>
+            <span>总内存<b id="aiRamTot">--</b></span>
+          </div>
+        </div>
+        <div class="bar-bg" style="margin-bottom:2px"><div class="bar-fill" id="aiRamBar" style="background:var(--ram)"></div></div>
+      </div>
+
+      <!-- Row 3 Col 2: Disks & Save Speed -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:var(--disk-c)">磁盘存储 & 读写</span>
+          <span class="sub">保存速度</span>
+        </div>
+        <div class="disk-list" id="aiDiskList"></div>
+        <div class="disk-io">
+          <span>读<b id="aiDiskRead">--</b></span>
+          <span>写<b id="aiDiskWrite">--</b></span>
+        </div>
+      </div>
+
+      <!-- Row 3 Col 3: Peripherals -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#67e8f9">外设电量</span>
+          <span class="sub">实时状态</span>
+        </div>
+        <div class="periph-list" id="aiPeriphList"></div>
+      </div>
+    </div>
+
+    <!-- Mode: Blender (Faces, Verts, RAM, VRAM!) -->
+    <div class="mode-grid hidden" id="mode-blender">
+      <!-- Row 2 Col 1: Faces -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#fb923c">面数 Faces</span>
+          <span class="sub" id="blObjCount">-- 物体</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="blFaces" style="color:#fb923c">--</span></div>
+        </div>
+        <div class="agy-note" id="blTrisNote">三角面: --</div>
+      </div>
+
+      <!-- Row 2 Col 2: Vertices -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#fde047">顶点数 Verts</span>
+          <span class="sub" id="blUpdated">等待连接</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="blVerts" style="color:#fde047">--</span></div>
+        </div>
+        <div class="agy-note" id="blFile">工程: --</div>
+      </div>
+
+      <!-- Row 2 Col 3: VRAM -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#34d399">显存 VRAM</span>
+          <span class="sub" id="blVramRatio">-- / -- G</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="blVramPct" style="color:#34d399">--</span><span class="unit">%</span></div>
+          <div class="kv-grid">
+            <span>已用<b id="blVramUsed">--</b></span>
+            <span>总显存<b id="blVramTot">--</b></span>
+            <span>GPU%<b id="blGpuPct">--</b></span>
+            <span>温度<b id="blGpuTemp">--</b></span>
+          </div>
+        </div>
+        <div class="bar-bg" style="margin-bottom:2px"><div class="bar-fill" id="blVramBar" style="background:#34d399"></div></div>
+      </div>
+
+      <!-- Row 3 Col 1: RAM -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:var(--ram)">内存 RAM</span>
+          <span class="sub" id="blRamAvail">可用 --G</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="blRamPct" style="color:var(--ram)">--</span><span class="unit">%</span></div>
+          <div class="kv-grid">
+            <span>已用<b id="blRamUsed">--</b></span>
+            <span>总内存<b id="blRamTot">--</b></span>
+            <span>频率<b id="blRamSpd">--</b></span>
+            <span>CPU%<b id="blCpuPct">--</b></span>
+          </div>
+        </div>
+        <div class="bar-bg" style="margin-bottom:2px"><div class="bar-fill" id="blRamBar" style="background:var(--ram)"></div></div>
+      </div>
+
+      <!-- Row 3 Col 2: GPU Render Power -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#38bdf8">GPU 渲染功耗</span>
+          <span class="sub" id="blGpuG">--</span>
+        </div>
+        <div class="hero-row">
+          <div class="pct-wrap"><span class="big-num" id="blGpuPwr" style="color:#fbbf24">--</span><span class="unit">W</span></div>
+          <div class="kv-grid">
+            <span>频率<b id="blGpuMhz">--</b></span>
+            <span>磁盘写<b id="blDiskW">--</b></span>
+          </div>
+        </div>
+        <div class="agy-note">重启 Blender 后自动推送实时面/顶点数</div>
+      </div>
+
+      <!-- Row 3 Col 3: Peripherals -->
+      <div class="card">
+        <div class="card-head">
+          <span class="label" style="color:#67e8f9">外设电量</span>
+          <span class="sub">实时状态</span>
+        </div>
+        <div class="periph-list" id="blPeriphList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const HIST_LEN = 48;
+    const cpuHist = new Array(HIST_LEN).fill(0);
+    const gpuHist = new Array(HIST_LEN).fill(0);
+    const shiftOffsets = [[0,0],[2,1],[2,-1],[-2,-1],[-2,1],[1,0],[-1,0]];
+    let shiftStep = 0;
+    let wakeLock = null;
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function fmtRate(bps) {
+      if (bps >= 1024 * 1024) return (bps / (1024 * 1024)).toFixed(2) + " MB/s";
+      if (bps >= 1024) return (bps / 1024).toFixed(1) + " KB/s";
+      return Math.round(bps) + " B/s";
+    }
+
+    function fmtUptime(s) {
+      const d = Math.floor(s / 86400);
+      const h = Math.floor((s % 86400) / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      return d > 0 ? `${d}天${h}时${m}分` : `${h}时${m}分`;
+    }
+
+    function fmtGbCompact(gb) {
+      if (gb >= 1000) return (gb / 1024).toFixed(1) + "T";
+      return Math.round(gb) + "G";
+    }
+
+    function drawSpark(canvasId, data, color) {
+      const c = document.getElementById(canvasId);
+      const ctx = c.getContext("2d");
+      const w = c.width, h = c.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = "rgba(255,255,255,0.06)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, h * 0.5); ctx.lineTo(w, h * 0.5); ctx.stroke();
+
+      const step = w / (data.length - 1);
+      ctx.beginPath();
+      data.forEach((v, i) => {
+        const x = i * step;
+        const y = h - Math.max(0, Math.min(100, v)) / 100 * (h - 4) - 2;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, color + "33");
+      grad.addColorStop(1, color + "00");
+      ctx.fillStyle = grad;
+      ctx.fill();
+    }
+
+    function colorByTemp(t) {
+      if (t == null) return "var(--text)";
+      if (t >= 80) return "var(--hot)";
+      if (t >= 68) return "var(--disk-c)";
+      return "var(--gpu)";
+    }
+
+    function fmtTok(n) {
+      if (n == null) return "--";
+      if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+      if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
+      return String(Math.round(n));
+    }
+
+    let modeLock = localStorage.getItem("monitorModeLock") || "auto"; // "auto" | "default" | "agy" | "game" | "music" | "creative"
+    let activeMode = "default";
+    const MODE_LABELS = {
+      default: "硬件",
+      agy: "AGY",
+      game: "游戏",
+      browser: "浏览器",
+      ai: "AI",
+      blender: "Blender",
+      obs: "OBS",
+    };
+
+    function cycleModeLock() {
+      const order = ["auto", "default", "agy", "browser", "ai", "blender", "obs", "game"];
+      modeLock = order[(order.indexOf(modeLock) + 1) % order.length];
+      try { localStorage.setItem("monitorModeLock", modeLock); } catch (_) {}
+      toast(modeLock === "auto" ? "已切回：随前台软件自动切换" : `已锁定：${MODE_LABELS[modeLock]}视图`);
+      applyMode(activeMode);
+    }
+
+    const ICON_WIN = `<svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#38bdf8" d="M3 3h8.4v8.4H3V3zm9.6 0H21v8.4h-8.4V3zM3 12.6h8.4V21H3v-8.4zm9.6 0H21V21h-8.4v-8.4z"/>
+    </svg>`;
+    const ICON_GAME = `<img src="/logos/steam.png" alt="Steam" />`;
+    const ICON_BROWSER = `<img src="/logos/chrome.png?v=2" alt="Chrome" />`;
+    const ICON_EDGE = `<svg viewBox="0 0 24 24" aria-hidden="true">
+      <defs>
+        <linearGradient id="edgeG" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#0ea5e9"/>
+          <stop offset="100%" stop-color="#10b981"/>
+        </linearGradient>
+      </defs>
+      <circle cx="12" cy="12" r="10" fill="url(#edgeG)"/>
+      <path d="M18.5 13c0-3.2-2.7-5.8-6-5.8-3.6 0-6.5 2.8-6.5 6.3 0 3.3 2.7 5.8 6.1 5.8 1.9 0 3.5-.7 4.7-1.9l-2.1-1.9c-.7.6-1.5.9-2.5.9-1.7 0-3-1.1-3.1-2.7h9.4v-.7z" fill="#fff"/>
+    </svg>`;
+    const ICON_AI = `<img src="/logos/ai.png" alt="Illustrator" />`;
+    const ICON_BLENDER = `<img src="/logos/blender.png" alt="Blender" />`;
+    const ICON_OBS = `<img src="/logos/obs.png?v=2" alt="OBS" />`;
+    const ICON_AGY = `<svg viewBox="0 0 180 180" height="180" width="180" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" fill="#3186FF"/><mask id="ag_logo_m" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="22" y="28" width="136" height="125"><path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" fill="white"/></mask><g mask="url(#ag_logo_m)"><g filter="url(#ag_logo_f0)"><ellipse cx="36.6225" cy="43.0872" rx="36.6225" ry="43.0872" transform="matrix(-0.112784 0.99362 -0.99362 -0.112781 106.557 -26.4847)" fill="#FFE432"/></g><g filter="url(#ag_logo_f1)"><ellipse cx="155.163" cy="54.9292" rx="47.4118" ry="48.4541" transform="rotate(76.9243 155.163 54.9292)" fill="#FC413D"/></g><g filter="url(#ag_logo_f2)"><ellipse cx="14.6006" cy="65.4425" rx="49.5515" ry="64.192" transform="rotate(74.1257 14.6006 65.4425)" fill="#00B95C"/></g><g filter="url(#ag_logo_f3)"><ellipse cx="14.6006" cy="65.4425" rx="49.5515" ry="64.192" transform="rotate(74.1257 14.6006 65.4425)" fill="#00B95C"/></g><g filter="url(#ag_logo_f4)"><ellipse cx="18.1226" cy="67.414" rx="48.5679" ry="53.4688" transform="rotate(45.6065 18.1226 67.414)" fill="#00B95C"/></g><g filter="url(#ag_logo_f5)"><ellipse cx="121.837" cy="166.945" rx="46.6356" ry="44.9084" transform="rotate(76.9243 121.837 166.945)" fill="#3186FF"/></g><g filter="url(#ag_logo_f6)"><ellipse cx="53.9456" cy="56.8997" rx="53.9456" ry="56.8997" transform="matrix(-0.409539 0.912293 -0.912294 -0.409537 162.811 -25.895)" fill="#FBBC04"/></g><g filter="url(#ag_logo_f7)"><path d="M4.21557 239.063C-25.3231 227.467 25.1577 132.061 37.7105 100.085C50.2634 68.1097 84.3853 51.5888 113.924 63.1848C143.463 74.7809 178.474 138.65 165.921 170.626C153.368 202.601 33.7543 250.659 4.21557 239.063Z" fill="#3186FF"/></g><g filter="url(#ag_logo_f8)"><path d="M183.197 120.315C175.289 129.545 154.652 124.839 137.102 109.803C119.553 94.7668 111.738 75.0955 119.646 65.8656C127.554 56.6357 148.191 61.3423 165.74 76.3782C183.289 91.414 191.105 111.085 183.197 120.315Z" fill="#749BFF"/></g><g filter="url(#ag_logo_f9)"><ellipse cx="148.928" cy="36.7252" rx="71.1018" ry="44.199" transform="rotate(34.0763 148.928 36.7252)" fill="#FC413D"/></g><g filter="url(#ag_logo_f10)"><ellipse cx="37.848" cy="46.0346" rx="38.1008" ry="22.1575" transform="rotate(112.516 37.848 46.0346)" fill="#FFEE48"/></g></g><defs><filter id="ag_logo_f0" x="4.09591" y="-44.1761" width="111.037" height="98.4416" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="6.25234"/></filter><filter id="ag_logo_f1" x="46.2974" y="-53.0009" width="217.731" height="215.86" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="30.2268"/></filter><filter id="ag_logo_f2" x="-100.018" y="-36.7558" width="229.238" height="204.397" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="25.6957"/></filter><filter id="ag_logo_f3" x="-100.018" y="-36.7558" width="229.238" height="204.397" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="25.6957"/></filter><filter id="ag_logo_f4" x="-84.3985" y="-35.003" width="205.042" height="204.834" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="25.6957"/></filter><filter id="ag_logo_f5" x="27.9915" y="71.5493" width="187.691" height="190.791" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="24.4184"/></filter><filter id="ag_logo_f6" x="-11.8808" y="-98.7085" width="201.38" height="197.45" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="22.1301"/></filter><filter id="ag_logo_f7" x="-44.4432" y="19.9522" width="252.513" height="260.404" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="19.7631"/></filter><filter id="ag_logo_f8" x="81.1915" y="25.7722" width="140.46" height="134.637" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="17.6843"/></filter><filter id="ag_logo_f9" x="55.1499" y="-47.2531" width="187.555" height="167.957" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="14.9365"/></filter><filter id="ag_logo_f10" x="-24.2633" y="-27.1515" width="124.223" height="146.372" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="18.4865"/></filter></defs></svg>`;
+
+    let lastBrowserProc = "chrome.exe";
+    let lastIconKey = "";
+    function applyMode(autoMode, activeProc = "") {
+      if (activeProc) lastBrowserProc = activeProc.toLowerCase();
+      const target = modeLock === "auto" ? (autoMode || "default") : modeLock;
+      activeMode = autoMode || "default";
+      ["default", "agy", "game", "obs", "browser", "ai", "blender"].forEach(m => {
+        const el = document.getElementById("mode-" + m);
+        if (el) el.classList.toggle("hidden", target !== m);
+      });
+      const pill = document.getElementById("modePill");
+      const modeName = MODE_LABELS[target] || "硬件";
+      const prefix = modeLock === "auto" ? "自动" : "锁定";
+      pill.textContent = `${prefix} · ${modeName}`;
+      pill.className = "mode-pill" + (target !== "default" ? ` ${target}` : "") + (modeLock !== "auto" ? " locked" : "");
+
+      const iconKey = target === "browser" ? (lastBrowserProc.includes("edge") ? "edge" : "chrome") : target;
+      if (iconKey !== lastIconKey) {
+        lastIconKey = iconKey;
+        const badge = document.getElementById("appBadge");
+        const iconEl = document.getElementById("appBadgeIcon");
+        badge.className = "app-badge" + (target === "agy" ? " agy" : "");
+        if (target === "agy") iconEl.innerHTML = ICON_AGY;
+        else if (target === "game") iconEl.innerHTML = ICON_GAME;
+        else if (target === "ai") iconEl.innerHTML = ICON_AI;
+        else if (target === "blender") iconEl.innerHTML = ICON_BLENDER;
+        else if (target === "obs") iconEl.innerHTML = ICON_OBS;
+        else if (target === "browser") iconEl.innerHTML = iconKey === "edge" ? ICON_EDGE : ICON_BROWSER;
+        else iconEl.innerHTML = ICON_WIN;
+      }
+    }
+
+    function renderPeriphList(elId, periphs) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      if (!periphs || !periphs.length) {
+        el.innerHTML = `<div style="color:#64748b;font-size:12px;padding:6px 0;">未检测到支持的无线外设</div>`;
+        return;
+      }
+      el.innerHTML = periphs.map(p => {
+        const hasLvl = p.level != null;
+        const pct = hasLvl ? Math.max(0, Math.min(100, Number(p.level))) : 0;
+        const barColor = !hasLvl ? "#273445" : (pct <= 15 ? "#f87171" : (pct <= 35 ? "#fbbf24" : "#34d399"));
+        const pctColor = !hasLvl ? "#64748b" : barColor;
+        const pctText = hasLvl ? `${pct}%` : "--";
+        return `
+          <div class="periph-item">
+            <div class="periph-top">
+              <span class="periph-name">
+                <span class="periph-kind">${p.kind}</span>
+                <span class="periph-model">${p.name}</span>
+              </span>
+              <span class="periph-right">
+                <span class="periph-status">${p.status}</span>
+                <span class="periph-pct" style="color:${pctColor}">${pctText}</span>
+              </span>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${hasLvl ? pct : 0}%;background:${barColor}"></div></div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    let _lastSafeLeft = null;
+
+    function renderStats(d) {
+      // Apply configurable left notch offset from config.json
+      const safeLeft = d.ui && d.ui.safe_area_left_px != null ? Number(d.ui.safe_area_left_px) : null;
+      if (safeLeft != null && safeLeft !== _lastSafeLeft) {
+        _lastSafeLeft = safeLeft;
+        const board = document.querySelector(".board");
+        if (board) board.style.paddingLeft = `max(${safeLeft}px, env(safe-area-inset-left))`;
+      }
+
+      // Always apply mode switching while Row 1 (Clock + Weather) stays pinned
+      applyMode(d.active_app?.mode || "default", d.active_app?.proc || "");
+
+      // Clock + Date (ALWAYS PINNED)
+      document.getElementById("connDot").className = "dot ok";
+      document.getElementById("clock").textContent = d.clock || "--:--:--";
+      document.getElementById("dateFull").textContent = d.date || "----年--月--日";
+      document.getElementById("weekday").textContent = d.weekday || "";
+      document.getElementById("hostLabel").textContent = d.hostname || "PC";
+      document.getElementById("uptimeLabel").textContent = "运行 " + fmtUptime(d.uptime_s || 0);
+
+      // Weather (compact city name so it never clips)
+      const w = d.weather || {};
+      document.getElementById("wTemp").textContent = w.temp_c != null ? `${w.temp_c}°` : "--°";
+      document.getElementById("wDesc").textContent = w.desc || "待定位";
+      document.getElementById("wCity").textContent = w.city || "--";
+      document.getElementById("wFeels").textContent = w.feels_c != null ? `${w.feels_c}°` : "--";
+      document.getElementById("wHum").textContent = w.humidity != null ? `${w.humidity}%` : "--";
+      document.getElementById("wWind").textContent = w.wind_kmh != null ? `${w.wind_kmh}km` : "--";
+      document.getElementById("wRange").textContent = (w.low_c != null && w.high_c != null) ? `${w.low_c}/${w.high_c}°` : "--/--°";
+
+      // CPU: 频率 / 频率_G / 温度 / 功耗
+      const cpuPct = d.cpu?.percent ?? 0;
+      document.getElementById("cpuPct").textContent = Math.round(cpuPct);
+      document.getElementById("cpuName").textContent = (d.cpu?.name || "").replace("AMD ", "").replace("16-Core Processor", "").trim();
+      document.getElementById("cpuFreqMhz").textContent = d.cpu?.freq_mhz != null ? `${Math.round(d.cpu.freq_mhz)}M` : "--";
+      document.getElementById("cpuFreqG").textContent = d.cpu?.freq_ghz != null ? `${d.cpu.freq_ghz.toFixed(2)}G` : "--";
+      document.getElementById("cpuTemp").textContent = d.cpu?.temp != null ? `${Math.round(d.cpu.temp)}°` : "--";
+      document.getElementById("cpuPower").textContent = d.cpu?.power_w != null ? `${Math.round(d.cpu.power_w)}W` : "--";
+      cpuHist.push(cpuPct); cpuHist.shift();
+      drawSpark("cpuChart", cpuHist, "#38bdf8");
+
+      // GPU: 频率 / 频率_G / 温度 / 功耗
+      if (d.gpu) {
+        const gPct = d.gpu.util ?? 0;
+        document.getElementById("gpuPct").textContent = Math.round(gPct);
+        document.getElementById("gpuName").textContent = (d.gpu.name || "").replace("NVIDIA GeForce ", "");
+        document.getElementById("gpuFreqMhz").textContent = d.gpu.clock_mhz != null ? `${Math.round(d.gpu.clock_mhz)}M` : "--";
+        document.getElementById("gpuFreqG").textContent = d.gpu.clock_ghz != null ? `${d.gpu.clock_ghz.toFixed(2)}G` : "--";
+        const tEl = document.getElementById("gpuTemp");
+        tEl.textContent = d.gpu.temp != null ? `${Math.round(d.gpu.temp)}°` : "--";
+        tEl.style.color = colorByTemp(d.gpu.temp);
+        document.getElementById("gpuPower").textContent = d.gpu.power_w != null ? `${Math.round(d.gpu.power_w)}W` : "--";
+        gpuHist.push(gPct); gpuHist.shift();
+        drawSpark("gpuChart", gpuHist, "#34d399");
+      }
+
+      // RAM only: 内存利用率 / 总内存 / 可用内存 / 内存频率
+      const rPct = d.ram?.percent ?? 0;
+      document.getElementById("ramPctLabel").textContent = `${d.ram?.used_gb ?? "--"} GB 已用`;
+      document.getElementById("ramPctBig").textContent = Math.round(rPct);
+      document.getElementById("ramUtilVal").textContent = `${rPct.toFixed(1)}%`;
+      document.getElementById("ramTotalVal").textContent = `${d.ram?.total_gb ?? "--"}G`;
+      document.getElementById("ramAvailVal").textContent = `${d.ram?.available_gb ?? "--"}G`;
+      document.getElementById("ramSpeedVal").textContent = d.ram?.speed_mhz != null ? `${d.ram.speed_mhz}M` : "--";
+      const ramBar = document.getElementById("ramBar");
+      ramBar.style.width = Math.min(100, rPct) + "%";
+      ramBar.style.background = rPct > 85 ? "var(--hot)" : "var(--ram)";
+
+      // Disks (strict single-line per volume, zero wrapping!)
+      const vols = d.disk?.volumes || [];
+      document.getElementById("diskCount").textContent = `${vols.length} 分区`;
+      const diskColors = { "C:": "#fbbf24", "D:": "#fb923c", "E:": "#38bdf8", "F:": "#34d399" };
+      document.getElementById("diskList").innerHTML = vols.slice(0, 2).map(v => {
+        const col = v.percent >= 88 ? "#f87171" : (diskColors[v.mount] || "#fbbf24");
+        return `
+          <div class="disk-item">
+            <div class="disk-top">
+              <span class="disk-name" style="color:${col}">${v.mount}</span>
+              <span class="disk-meta">${fmtGbCompact(v.used_gb)}/${fmtGbCompact(v.total_gb)} · 余${fmtGbCompact(v.free_gb)} (${Math.round(v.percent)}%)</span>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(100, v.percent)}%;background:${col}"></div></div>
+          </div>
+        `;
+      }).join("");
+      document.getElementById("diskRead").textContent = fmtRate(d.disk?.read_bps || 0);
+      document.getElementById("diskWrite").textContent = fmtRate(d.disk?.write_bps || 0);
+
+      // Network & Top 3 processes (fits cleanly with zero cutoff!)
+      document.getElementById("netDown").textContent = fmtRate(d.net?.down_bps || 0);
+      document.getElementById("netUp").textContent = fmtRate(d.net?.up_bps || 0);
+      const procs = d.top_procs || [];
+      document.getElementById("procList").innerHTML = procs.slice(0, 3).map(p =>
+        `<div class="proc-row"><span class="proc-name">${p.name}</span><span class="proc-mem">${p.mem_pct}%</span></div>`
+      ).join("");
+
+      // Peripherals Battery: 耳机 / 鼠标 / 键盘 (shared across all modes)
+      const periphs = d.peripherals || [];
+      renderPeriphList("periphList", periphs);
+      renderPeriphList("agyPeriphList", periphs);
+      renderPeriphList("gamePeriphList", periphs);
+      renderPeriphList("obsPeriphList", periphs);
+      renderPeriphList("brPeriphList", periphs);
+      renderPeriphList("aiPeriphList", periphs);
+      renderPeriphList("blPeriphList", periphs);
+
+      // Shared Disk list HTML for OBS & Illustrator modes
+      const diskHtml = vols.slice(0, 2).map(v => {
+        const col = v.percent >= 88 ? "#f87171" : (diskColors[v.mount] || "#fbbf24");
+        return `
+          <div class="disk-item">
+            <div class="disk-top">
+              <span class="disk-name" style="color:${col}">${v.mount}</span>
+              <span class="disk-meta">${fmtGbCompact(v.used_gb)}/${fmtGbCompact(v.total_gb)} · 余${fmtGbCompact(v.free_gb)}</span>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(100, v.percent)}%;background:${col}"></div></div>
+          </div>
+        `;
+      }).join("");
+
+      // Game Mode
+      const fps = d.fps || {};
+      document.getElementById("gameFps").textContent = fps.fps != null ? Math.round(fps.fps) : "--";
+      document.getElementById("gameLow1").textContent = fps.low_1 != null ? Math.round(fps.low_1) : "--";
+      document.getElementById("gameFt").textContent = fps.frametime_ms != null ? `${fps.frametime_ms.toFixed(1)}ms` : "--";
+      document.getElementById("gameFpsStatus").textContent = fps.status || "待进入";
+      document.getElementById("gameName").textContent = `游戏: ${d.active_app?.mode === "game" ? (d.active_app?.title || d.active_app?.app_label) : "未在前台运行"}`;
+      if (d.gpu) {
+        const gPct = d.gpu.util ?? 0;
+        document.getElementById("gameGpuName").textContent = (d.gpu.name || "").replace("NVIDIA GeForce ", "");
+        document.getElementById("gameGpuPct").textContent = Math.round(gPct);
+        document.getElementById("gameGpuMhz").textContent = d.gpu.clock_mhz != null ? `${Math.round(d.gpu.clock_mhz)}M` : "--";
+        document.getElementById("gameGpuG").textContent = d.gpu.clock_ghz != null ? `${d.gpu.clock_ghz.toFixed(2)}G` : "--";
+        document.getElementById("gameGpuTemp").textContent = d.gpu.temp != null ? `${Math.round(d.gpu.temp)}°` : "--";
+        document.getElementById("gameGpuTemp").style.color = colorByTemp(d.gpu.temp);
+        document.getElementById("gameGpuPwr").textContent = d.gpu.power_w != null ? `${Math.round(d.gpu.power_w)}W` : "--";
+        document.getElementById("gameGpuBar").style.width = Math.min(100, gPct) + "%";
+        document.getElementById("gameTempBig").textContent = d.gpu.temp != null ? Math.round(d.gpu.temp) : "--";
+        document.getElementById("gameTempBig").style.color = colorByTemp(d.gpu.temp);
+        document.getElementById("gamePwrBig").textContent = d.gpu.power_w != null ? Math.round(d.gpu.power_w) : "--";
+      }
+      document.getElementById("gameCpuPct").textContent = Math.round(cpuPct);
+      document.getElementById("gameCpuMhz").textContent = d.cpu?.freq_mhz != null ? `${Math.round(d.cpu.freq_mhz)}M` : "--";
+      document.getElementById("gameCpuG").textContent = d.cpu?.freq_ghz != null ? `${d.cpu.freq_ghz.toFixed(2)}G` : "--";
+      document.getElementById("gameRamPct").textContent = `${rPct.toFixed(0)}%`;
+      document.getElementById("gameRamAvail").textContent = `${d.ram?.available_gb ?? "--"}G`;
+      document.getElementById("gameRamTot").textContent = `${d.ram?.total_gb ?? "--"}G`;
+      document.getElementById("gameRamBar").style.width = Math.min(100, rPct) + "%";
+      document.getElementById("gameNetDown").textContent = fmtRate(d.net?.down_bps || 0);
+      document.getElementById("gameNetUp").textContent = fmtRate(d.net?.up_bps || 0);
+
+      // OBS Studio Mode
+      const isObs = d.active_app?.mode === "obs";
+      document.getElementById("obsStatus").textContent = isObs ? "运行中" : "待打开";
+      document.getElementById("obsStatus").className = "agy-badge" + (isObs ? " run" : "");
+      document.getElementById("obsMem").textContent = isObs ? Math.round(d.active_app.mem_mb || 0) : "--";
+      document.getElementById("obsCpu").textContent = `${Math.round(cpuPct)}%`;
+      document.getElementById("obsRamPct").textContent = `${rPct.toFixed(0)}%`;
+      document.getElementById("obsTitle").textContent = isObs ? (d.active_app.title || "OBS Studio") : "切到 OBS 自动显示推流/录制负载";
+      document.getElementById("obsNetUp").textContent = fmtRate(d.net?.up_bps || 0);
+      document.getElementById("obsNetDown").textContent = fmtRate(d.net?.down_bps || 0);
+      document.getElementById("obsDiskList").innerHTML = diskHtml;
+      document.getElementById("obsDiskRead").textContent = fmtRate(d.disk?.read_bps || 0);
+      document.getElementById("obsDiskWrite").textContent = fmtRate(d.disk?.write_bps || 0);
+      document.getElementById("obsRamBig").textContent = Math.round(rPct);
+      document.getElementById("obsRamUsed").textContent = `${d.ram?.used_gb ?? "--"}G`;
+      document.getElementById("obsRamAvail").textContent = `可用 ${d.ram?.available_gb ?? "--"}G`;
+      document.getElementById("obsRamTot").textContent = `${d.ram?.total_gb ?? "--"}G`;
+      document.getElementById("obsRamSpd").textContent = d.ram?.speed_mhz != null ? `${d.ram.speed_mhz}M` : "--";
+      document.getElementById("obsCpuG").textContent = d.cpu?.freq_ghz != null ? `${d.cpu.freq_ghz.toFixed(2)}G` : "--";
+      document.getElementById("obsRamBar").style.width = Math.min(100, rPct) + "%";
+      if (d.gpu) {
+        const gPct = d.gpu.util ?? 0;
+        document.getElementById("obsGpuPct").textContent = Math.round(gPct);
+        document.getElementById("obsGpuMhz").textContent = d.gpu.clock_mhz != null ? `${Math.round(d.gpu.clock_mhz)}M` : "--";
+        document.getElementById("obsGpuG").textContent = d.gpu.clock_ghz != null ? `${d.gpu.clock_ghz.toFixed(2)}G` : "--";
+        document.getElementById("obsGpuTemp").textContent = d.gpu.temp != null ? `${Math.round(d.gpu.temp)}°` : "--";
+        document.getElementById("obsGpuTemp").style.color = colorByTemp(d.gpu.temp);
+        document.getElementById("obsGpuPwr").textContent = d.gpu.power_w != null ? `${Math.round(d.gpu.power_w)}W` : "--";
+        document.getElementById("obsVram").textContent = d.gpu.vram_used_gb != null ? `显存 ${d.gpu.vram_used_gb.toFixed(1)}G` : "--";
+        document.getElementById("obsGpuBar").style.width = Math.min(100, gPct) + "%";
+      }
+
+      // Browser Mode
+      const br = d.browser || {};
+      const isBr = d.active_app?.mode === "browser";
+      const rawBrTitle = isBr ? (d.active_app.title || "") : "";
+      const cleanBrTitle = rawBrTitle.replace(/\s*-\s*(Google Chrome|Microsoft\u200b? Edge|Mozilla Firefox|Brave)$/i, "").trim();
+      document.getElementById("brAppLabel").textContent = `浏览器 · ${isBr ? d.active_app.app_label : (br.name || "Chrome")}`;
+      document.getElementById("brProcMeta").textContent = br.proc_count ? `${br.proc_count} 进程` : "等待切换";
+      document.getElementById("brTitle").textContent = cleanBrTitle || "切到 Chrome / Edge 自动同步网页标题";
+      document.getElementById("brTabs").textContent = br.tabs != null ? `${br.tabs} 个` : "--";
+      document.getElementById("brMemGb").textContent = br.mem_gb != null ? `${br.mem_gb.toFixed(2)} GB` : "-- GB";
+      const totGb = d.ram?.total_gb || 0;
+      document.getElementById("brMemPct").textContent = (br.mem_gb != null && totGb > 0) ? `${(br.mem_gb * 100 / totGb).toFixed(1)}%` : "--%";
+      document.getElementById("brNetDown").textContent = fmtRate(d.net?.down_bps || 0);
+      document.getElementById("brNetUp").textContent = fmtRate(d.net?.up_bps || 0);
+      document.getElementById("brCpuPct").textContent = Math.round(cpuPct);
+      document.getElementById("brCpuG").textContent = d.cpu?.freq_ghz != null ? `${d.cpu.freq_ghz.toFixed(2)}G` : "--";
+      document.getElementById("brRamPct").textContent = `${rPct.toFixed(0)}%`;
+      document.getElementById("brRamUsed").textContent = `${d.ram?.used_gb ?? "--"}G`;
+      document.getElementById("brRamAvail").textContent = `可用 ${d.ram?.available_gb ?? "--"}G`;
+      document.getElementById("brRamTot").textContent = `${d.ram?.total_gb ?? "--"}G`;
+      document.getElementById("brRamBar").style.width = Math.min(100, rPct) + "%";
+      if (d.gpu) {
+        const gPct = d.gpu.util ?? 0;
+        document.getElementById("brGpuPct").textContent = Math.round(gPct);
+        document.getElementById("brGpuG").textContent = d.gpu.clock_ghz != null ? `${d.gpu.clock_ghz.toFixed(2)}G` : "--";
+        document.getElementById("brGpuMhz").textContent = d.gpu.clock_mhz != null ? `${Math.round(d.gpu.clock_mhz)}M` : "--";
+        document.getElementById("brGpuTemp").textContent = d.gpu.temp != null ? `${Math.round(d.gpu.temp)}°` : "--";
+        document.getElementById("brGpuTemp").style.color = colorByTemp(d.gpu.temp);
+        document.getElementById("brGpuPwr").textContent = d.gpu.power_w != null ? `${Math.round(d.gpu.power_w)}W` : "--";
+        document.getElementById("brGpuBar").style.width = Math.min(100, gPct) + "%";
+      }
+
+      // Adobe Illustrator Mode
+      const ai = d.ai || {};
+      const isAi = d.active_app?.mode === "ai";
+      document.getElementById("aiFileName").textContent = isAi ? (ai.filename || "未命名文档") + (ai.unsaved ? " *" : "") : "切到 Illustrator 自动读取";
+      document.getElementById("aiFmtBadge").textContent = isAi ? (ai.format || "--") : "AI";
+      document.getElementById("aiFmt").textContent = isAi ? (ai.format || "--") : "--";
+      document.getElementById("aiZoom").textContent = isAi ? (ai.meta || "--") : "--";
+      document.getElementById("aiProcMem").textContent = isAi ? `${Math.round(d.active_app.mem_mb || 0)} MB` : "--";
+      document.getElementById("aiFileSize").textContent = isAi ? (ai.size_label || "--") : "--";
+      document.getElementById("aiDiskList").innerHTML = diskHtml;
+      document.getElementById("aiDiskRead").textContent = fmtRate(d.disk?.read_bps || 0);
+      document.getElementById("aiDiskWrite").textContent = fmtRate(d.disk?.write_bps || 0);
+      document.getElementById("aiCpuPct").textContent = Math.round(cpuPct);
+      document.getElementById("aiCpuG").textContent = d.cpu?.freq_ghz != null ? `${d.cpu.freq_ghz.toFixed(2)}G` : "--";
+      document.getElementById("aiRamPct").textContent = `${rPct.toFixed(0)}%`;
+      document.getElementById("aiRamUsed").textContent = `${d.ram?.used_gb ?? "--"}G`;
+      document.getElementById("aiRamAvail").textContent = `可用 ${d.ram?.available_gb ?? "--"}G`;
+      document.getElementById("aiRamTot").textContent = `${d.ram?.total_gb ?? "--"}G`;
+      document.getElementById("aiRamBar").style.width = Math.min(100, rPct) + "%";
+      if (d.gpu) {
+        const gPct = d.gpu.util ?? 0;
+        document.getElementById("aiGpuPct").textContent = Math.round(gPct);
+        document.getElementById("aiGpuG").textContent = d.gpu.clock_ghz != null ? `${d.gpu.clock_ghz.toFixed(2)}G` : "--";
+        document.getElementById("aiGpuMhz").textContent = d.gpu.clock_mhz != null ? `${Math.round(d.gpu.clock_mhz)}M` : "--";
+        document.getElementById("aiGpuTemp").textContent = d.gpu.temp != null ? `${Math.round(d.gpu.temp)}°` : "--";
+        document.getElementById("aiGpuTemp").style.color = colorByTemp(d.gpu.temp);
+        document.getElementById("aiGpuPwr").textContent = d.gpu.power_w != null ? `${Math.round(d.gpu.power_w)}W` : "--";
+        document.getElementById("aiVram").textContent = d.gpu.vram_used_gb != null ? `${d.gpu.vram_used_gb.toFixed(1)}G` : "--";
+        document.getElementById("aiGpuBar").style.width = Math.min(100, gPct) + "%";
+      }
+
+      // Blender Mode
+      const bl = d.blender || {};
+      const fmtNum = (n) => {
+        if (n == null) return "--";
+        if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+        if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
+        return String(n);
+      };
+      document.getElementById("blFaces").textContent = fmtNum(bl.faces);
+      document.getElementById("blVerts").textContent = fmtNum(bl.verts);
+      document.getElementById("blObjCount").textContent = bl.objects != null ? `${bl.objects} 物体` : "-- 物体";
+      document.getElementById("blTrisNote").textContent = `三角面: ${fmtNum(bl.tris)}`;
+      document.getElementById("blFile").textContent = `工程: ${bl.file || "--"}`;
+      document.getElementById("blUpdated").textContent = bl.updated ? `更新 ${bl.updated}` : "等待连接";
+      document.getElementById("blRamPct").textContent = Math.round(rPct);
+      document.getElementById("blRamUsed").textContent = `${d.ram?.used_gb ?? "--"}G`;
+      document.getElementById("blRamAvail").textContent = `可用 ${d.ram?.available_gb ?? "--"}G`;
+      document.getElementById("blRamTot").textContent = `${d.ram?.total_gb ?? "--"}G`;
+      document.getElementById("blRamSpd").textContent = d.ram?.speed_mhz != null ? `${d.ram.speed_mhz}M` : "--";
+      document.getElementById("blRamBar").style.width = Math.min(100, rPct) + "%";
+      document.getElementById("blCpuPct").textContent = `${Math.round(cpuPct)}%`;
+      document.getElementById("blDiskW").textContent = fmtRate(d.disk?.write_bps || 0);
+      if (d.gpu) {
+        const vp = d.gpu.vram_pct ?? 0;
+        document.getElementById("blVramPct").textContent = d.gpu.vram_pct != null ? Math.round(vp) : "--";
+        document.getElementById("blVramUsed").textContent = d.gpu.vram_used_gb != null ? `${d.gpu.vram_used_gb.toFixed(1)}G` : "--";
+        document.getElementById("blVramTot").textContent = d.gpu.vram_total_gb != null ? `${d.gpu.vram_total_gb}G` : "--";
+        document.getElementById("blVramRatio").textContent = (d.gpu.vram_used_gb != null && d.gpu.vram_total_gb != null) ? `${d.gpu.vram_used_gb.toFixed(1)} / ${d.gpu.vram_total_gb}G` : "--";
+        document.getElementById("blVramBar").style.width = Math.min(100, vp) + "%";
+        document.getElementById("blGpuPct").textContent = `${Math.round(d.gpu.util ?? 0)}%`;
+        document.getElementById("blGpuTemp").textContent = d.gpu.temp != null ? `${Math.round(d.gpu.temp)}°` : "--";
+        document.getElementById("blGpuTemp").style.color = colorByTemp(d.gpu.temp);
+        document.getElementById("blGpuPwr").textContent = d.gpu.power_w != null ? Math.round(d.gpu.power_w) : "--";
+        document.getElementById("blGpuMhz").textContent = d.gpu.clock_mhz != null ? `${Math.round(d.gpu.clock_mhz)}M` : "--";
+        document.getElementById("blGpuG").textContent = d.gpu.clock_ghz != null ? `${d.gpu.clock_ghz.toFixed(2)}G` : "--";
+      }
+
+      // Compact hardware strip inside AGY mode
+      document.getElementById("miniCpu").textContent = `${Math.round(cpuPct)}%`;
+      document.getElementById("miniGpu").textContent = d.gpu ? `${Math.round(d.gpu.util ?? 0)}%` : "--";
+      document.getElementById("miniRam").textContent = `${Math.round(rPct)}%`;
+
+      // AGY Mode Metrics
+      const agy = d.agy || {};
+      const s = agy.session || {};
+      const u = agy.usage || {};
+      const stEl = document.getElementById("agyStatus");
+      stEl.textContent = s.phase || s.status || "未检测到";
+      stEl.className = "agy-badge" + (s.status === "运行中" ? " run" : "");
+      document.getElementById("agyTps").textContent = s.tps != null ? Math.round(s.tps) : "--";
+      document.getElementById("agyAvgTps").textContent = s.avg_tps != null ? `${Math.round(s.avg_tps)}` : "--";
+      const costEl = document.getElementById("agyCost");
+      if (costEl) {
+        const sym = s.cost_symbol || "¥";
+        costEl.textContent = s.session_cost != null ? `${sym}${s.session_cost.toFixed(2)}` : (s.peak_tps != null ? `${Math.round(s.peak_tps)}` : "--");
+      }
+      document.getElementById("agyTtft").textContent = s.ttft_s != null ? `${s.ttft_s.toFixed(1)}s` : "--";
+      document.getElementById("agyRoundReq").textContent = (s.rounds != null && s.requests != null) ? `${s.rounds}/${s.requests}` : "--";
+      document.getElementById("agyModel").textContent = `模型: ${s.model || "--"}`;
+
+      const ctxPct = s.ctx_pct ?? 0;
+      document.getElementById("agyCtxPct").textContent = s.ctx_pct != null ? Math.round(ctxPct) : "--";
+      document.getElementById("agyCtxUsed").textContent = fmtTok(s.ctx_used);
+      document.getElementById("agyCtxRem").textContent = fmtTok(s.ctx_remaining);
+      document.getElementById("agyCtxMax").textContent = fmtTok(s.ctx_max);
+      document.getElementById("agyCtxRemPct").textContent = s.ctx_pct != null ? `${(100 - ctxPct).toFixed(1)}%` : "--";
+      document.getElementById("agyCtxUpdated").textContent = s.updated_at ? `更新 ${s.updated_at}` : "剩余容量";
+      const ctxBar = document.getElementById("agyCtxBar");
+      ctxBar.style.width = Math.min(100, ctxPct) + "%";
+      ctxBar.style.background = ctxPct >= 85 ? "#f87171" : (ctxPct >= 65 ? "#fbbf24" : "#34d399");
+
+      const cPct = s.cache_hit_pct ?? 0;
+      document.getElementById("agyCachePct").textContent = s.cache_hit_pct != null ? Math.round(cPct) : "--";
+      document.getElementById("agyCacheTok").textContent = fmtTok(s.cache_tokens);
+      document.getElementById("agyInTok").textContent = fmtTok(s.input_tokens);
+      document.getElementById("agyOutTok").textContent = fmtTok(s.output_tokens);
+      document.getElementById("agyTotTok").textContent = fmtTok(s.total_tokens);
+      document.getElementById("agyCacheBar").style.width = Math.min(100, cPct) + "%";
+
+      // 5-hour & Weekly Quota Cards
+      const q = agy.quota || {};
+      const applyQuota = (data, prefix, baseColor, defaultNote) => {
+        const pctEl = document.getElementById(prefix + "Pct");
+        const barEl = document.getElementById(prefix + "Bar");
+        const rstEl = document.getElementById(prefix + "Reset");
+        const stEl = document.getElementById(prefix + "Status");
+        const updEl = document.getElementById(prefix + "Upd");
+        const noteEl = document.getElementById(prefix + "Note");
+        const has = data && data.remaining_pct != null;
+        if (has) {
+          const pct = Math.max(0, Math.min(100, Number(data.remaining_pct)));
+          const col = pct <= 15 ? "#f87171" : (pct <= 35 ? "#fbbf24" : "#34d399");
+          pctEl.textContent = Math.round(pct);
+          pctEl.style.color = col;
+          barEl.style.width = pct + "%";
+          barEl.style.background = col;
+          rstEl.textContent = data.reset_at ? `重置 ${data.reset_at}` : "已连接";
+          stEl.textContent = pct <= 15 ? "偏低" : (pct <= 35 ? "注意" : "充足");
+          updEl.textContent = q.updated_at || "--";
+          if (noteEl) noteEl.textContent = `模型组: ${data.group || q.group || "默认"} · ${q.source || "快照"}`;
+        } else {
+          pctEl.textContent = "--";
+          pctEl.style.color = baseColor;
+          barEl.style.width = "0%";
+          rstEl.textContent = "重置 --";
+          stEl.textContent = "待接入";
+          updEl.textContent = "--";
+          if (noteEl) noteEl.textContent = defaultNote;
+        }
+      };
+      applyQuota(q.five_hour, "agy5h", "#fbbf24", "请安装并启动 agy-lite 插件");
+      applyQuota(q.weekly, "agyWk", "#fb923c", "自动读取 agy-lite 实时额度");
+    }
+
+    function connectStream() {
+      const es = new EventSource("/api/stream");
+      es.onmessage = (ev) => {
+        try { renderStats(JSON.parse(ev.data)); } catch (_) {}
+      };
+      es.onerror = () => {
+        document.getElementById("connDot").className = "dot err";
+        document.getElementById("hostLabel").textContent = "重连中...";
+      };
+    }
+
+    function toggleFull() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => toast("请用浏览器菜单切换全屏"));
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+
+    setInterval(() => {
+      const [x, y] = shiftOffsets[shiftStep % shiftOffsets.length];
+      document.documentElement.style.setProperty("--shift-x", x + "px");
+      document.documentElement.style.setProperty("--shift-y", y + "px");
+      shiftStep++;
+    }, 45000);
+
+    async function requestWakeLock() {
+      if (!("wakeLock" in navigator)) return;
+      try {
+        wakeLock = await navigator.wakeLock.request("screen");
+        wakeLock.addEventListener("release", () => { wakeLock = null; });
+      } catch (_) {}
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") requestWakeLock();
+    });
+    document.addEventListener("click", () => { if (!wakeLock) requestWakeLock(); }, { passive: true });
+
+    async function promptCityFallback(reason) {
+      const city = window.prompt(`${reason}\n请输入城市名（如：上海、北京、深圳）：`, "");
+      if (!city || !city.trim()) return;
+      try {
+        const res = await fetch("/api/weather/city", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ city: city.trim() }),
+        });
+        const d = await res.json();
+        if (d.ok) toast("已更新: " + (d.weather?.city || city));
+        else toast(d.error || "查询失败");
+      } catch (_) {
+        toast("请求失败");
+      }
+    }
+
+    function requestPhoneLocation(manual = false) {
+      if (!navigator.geolocation) {
+        if (manual) promptCityFallback("浏览器不支持 GPS 定位");
+        return;
+      }
+      if (manual) toast("正在获取手机定位...");
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            const res = await fetch("/api/weather/location", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+            });
+            const d = await res.json();
+            if (d.ok) toast("已定位: " + (d.weather?.city || ""));
+            else if (manual) toast(d.error || "天气更新失败");
+          } catch (_) {
+            if (manual) toast("上传定位失败");
+          }
+        },
+        (err) => {
+          if (manual) {
+            promptCityFallback(err.code === 1 ? "未授予位置权限" : "GPS 定位超时");
+          }
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 300000 }
+      );
+    }
+
+    connectStream();
+    requestWakeLock();
+  </script>
+</body>
+</html>

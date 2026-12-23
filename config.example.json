@@ -1,0 +1,32 @@
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8765
+  },
+  "weather": {
+    "city": ""
+  },
+  "ui": {
+    "safe_area_left_px": 10,
+    "enabled_modes": ["default", "agy", "browser", "ai", "blender", "obs", "game"]
+  },
+  "agy_lite": {
+    "enabled": true,
+    "url": "",
+    "log_path": ""
+  },
+  "blender": {
+    "stats_path": ""
+  },
+  "apps": {
+    "extra_games": []
+  },
+  "peripherals": {
+    "razer_synapse": true,
+    "jamesdonkey_r2": true
+  },
+  "polling": {
+    "gpu_interval_s": 1,
+    "adb_watchdog_s": 3
+  }
+}
