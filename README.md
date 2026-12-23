@@ -1,7 +1,7 @@
 <div align="center">
-  <h1>PC Context Monitor · 情境副屏</h1>
+  <h1>情境副屏 · Context Screen</h1>
   <p>
-    <strong>面向 AI 开发者与创作者的旧安卓机 USB 纯黑 OLED 情境副屏</strong><br />
+    <strong>把闲置安卓手机变成会「随软件自动变形」的 USB 纯黑 OLED 情境副屏</strong><br />
     <em>Zero-driver, context-aware USB secondary monitor for spare Android OLED phones</em>
   </p>
   <p>
@@ -13,9 +13,9 @@
   </p>
   <p>
     <a href="#核心亮点">核心亮点</a> ·
+    <a href="#小白-5-分钟上手小教程">上手小教程</a> ·
     <a href="#配套插件-agy-lite必须看">配套插件 Agy Lite</a> ·
     <a href="#7-大自动切换模式">7 大模式</a> ·
-    <a href="#快速开始">快速开始</a> ·
     <a href="#配置文件-configjson">配置说明</a> ·
     <a href="#安全与隐私">安全与隐私</a>
   </p>
@@ -33,6 +33,37 @@
 - **USB `adb reverse` 直连 + 拔插自动重连**：不依赖 Wi-Fi、不暴露局域网端口；内置 `AdbReconnectWatchdog`，手机拔插后几秒内自动恢复转发并拉起面板。
 - **OLED 纯黑极简 + 超低开销**：自带微距像素偏移防烧屏与屏幕常亮，常驻仅约 `~72 MB` 内存、`~0.5%` CPU。
 - **外设电量自动探测**：自动扫描 Razer Synapse 4 日志中**所有**带 `powerStatus` 的设备（无需硬编码型号/PID）；兼容贱驴 R2 键盘（有线显示满格绿条，2.4G 走只读 `HID 0xF7` 电量查询）。
+
+---
+
+## 小白 5 分钟上手小教程
+
+只需要 **1 台 Windows 电脑 + 1 部闲置安卓手机 + 1 根数据线**，不用同 Wi-Fi，不用装驱动：
+
+### 第 1 步：打开手机「USB 调试」
+1. 打开手机 **设置 → 关于手机**，连续点击 **版本号** 7 次开启开发者选项。
+2. 返回 **设置 → 系统和更新 / 更多设置 → 开发者选项**，打开 **USB 调试**。
+3. 用数据线连上电脑，手机弹出「允许 USB 调试吗？」时勾选 **始终允许** 并点 **确定**。
+
+### 第 2 步：安装电脑端依赖
+1. 确认已安装 **Python 3.10+** 与 **ADB**（推荐终端一行命令安装 ADB：`winget install Google.PlatformTools`）。
+2. 解压或 `git clone` 本仓库后，直接双击运行 **`install.bat`**（会自动建虚拟环境、装依赖、生成 `config.json`，并自动安装 Blender 导出插件）。
+
+### 第 3 步：启动并拉起手机副屏
+在仓库目录运行：
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
+手机会自动唤醒并打开纯黑 OLED 监控面板。建议在手机浏览器里把屏幕**横屏 + 全屏**，放在显示器下方当常驻副屏。
+
+### 第 4 步：配合 `agy-lite` 显示 AGY 额度（强烈推荐）
+去 **[https://github.com/XXXAbit7/agy-lite](https://github.com/XXXAbit7/agy-lite)** 按说明安装并重启 Antigravity，本项目会自动读取其本机快照端口，切到 Antigravity 时立即显示 **5 小时额度、周额度、重置倒计时、TPS 与费用**。
+
+### 第 5 步：日常使用小技巧
+- **手动切模式 / 锁定模式**：直接点手机顶部中间的 **应用 Logo** 或右上角 **`自动 · XXX` 徽章**，即可循环切换或锁定某个视图。
+- **改天气城市 & 水滴屏边距**：用记事本打开生成的 `config.json`，修改 `"city"` 和 `"safe_area_left_px"`（如 `8`、`10`、`20`），重启服务并刷新手机即可。
+- **拔插自动重连**：USB 拔插后后台几秒会自动重连；如未自动打开，双击 **`重连手机.bat`**。
+- **开机自启**：双击 **`开启开机自启.bat`** 即可随 Windows 静默启动，想取消双击 **`取消开机自启.bat`**。
 
 ---
 
