@@ -18,6 +18,7 @@
     <a href="#小白-5-分钟上手小教程">上手小教程</a> ·
     <a href="#配套插件-agy-lite必须看">配套插件 Agy Lite</a> ·
     <a href="#7-大自动切换模式">7 大模式</a> ·
+    <a href="./AI_CUSTOMIZE.md"><strong>AI 自定义模板</strong></a> ·
     <a href="#配置文件-configjson">配置说明</a>
   </p>
 </div>
@@ -77,7 +78,7 @@
 - **零内核驱动、零注入**：纯用户态运行，不装 `WinRing0`/`PawnIO` 等驱动，不注入游戏进程；FPS 通过官方 NVIDIA FrameViewSDK `PresentMon_x64.exe` ETW 零侵入采集。
 - **USB `adb reverse` 直连 + 拔插自动重连**：不依赖 Wi-Fi、不暴露局域网端口；内置 `AdbReconnectWatchdog`，手机拔插后几秒内自动恢复转发并拉起面板。
 - **OLED 纯黑极简 + 超低开销**：自带微距像素偏移防烧屏与屏幕常亮。现已提供 **Go 零依赖单文件后端**（直连 `nvml.dll`，无黑框、免装 Python），实测整机 CPU 仅 **`~0.1%`**、物理内存 **`~48 MB`**（含 `adb.exe` 共 `~64 MB`）。
-- **外设电量自动探测**：自动扫描 Razer Synapse 4 日志中**所有**带 `powerStatus` 的设备（无需硬编码型号/PID）；兼容贱驴 R2 键盘（有线显示满格绿条，2.4G 走只读 `HID 0xF7` 电量查询）。
+- **外设电量探测（诚实说明）**：**雷蛇 Razer Synapse 4** 可自动探测日志中所有带 `powerStatus` 的无线设备；**贱驴 R2** 精确适配有线/2.4G；**罗技 / 赛睿 / ROG / 雷柏 / 蓝牙耳机等其它品牌暂未内置**，可用 [AI_CUSTOMIZE.md](./AI_CUSTOMIZE.md) 中的模板一键让 AI 帮你的设备加适配器。
 
 ---
 
@@ -140,6 +141,14 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 - **改天气城市 & 水滴屏边距**：用记事本打开生成的 `config.json`，修改 `"city"` 和 `"safe_area_left_px"`（如 `8`、`10`、`20`），重启服务并刷新手机即可。
 - **拔插自动重连**：USB 拔插后后台几秒会自动重连；如未自动打开，双击 **`重连手机.bat`**。
 - **开机自启**：双击 **`开启开机自启.bat`** 即可随 Windows 静默启动，想取消双击 **`取消开机自启.bat`**。
+
+---
+
+## 用 AI 自定义（加新模式 / 适配你的外设 / 改 UI）
+
+想自己让 AI 帮你新增软件模式（如 VS Code、PR、Figma）、适配你自己的无线键鼠耳机（如罗技、赛睿、雷柏、蓝牙耳机）、或调整排版配色？
+
+> 🔗 **直接打开 👉 [`AI_CUSTOMIZE.md`](./AI_CUSTOMIZE.md)**（已写好「**丢哪些文件给 AI + 4 套直接复制即用的提示词模板 + JSON 接口协议 + 重编译命令**」）。
 
 ---
 
