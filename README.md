@@ -27,7 +27,7 @@
 
 ## 📦 直接下载免安装完整包（最推荐 · 双击即用）
 
-> **[➡️ 点击前往 Releases 下载 `ContextScreen-v1.0.0-win64.zip`](https://github.com/XXXAbit7/context-screen/releases/latest)**（仅 `10.5 MB`）
+> **[➡️ 点击前往 Releases 下载 `ContextScreen-v1.0.1-win64.zip`](https://github.com/XXXAbit7/context-screen/releases/latest)**（仅 `10.6 MB`）
 
 - **已内置 `adb.exe`**（无需单独安装 Android Platform Tools）
 - **无需装 Python、无需装 Go、无黑框弹窗**
