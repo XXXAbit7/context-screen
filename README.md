@@ -36,6 +36,18 @@
 
 ---
 
+## 一行代码快速安装（推荐）
+
+打开 Windows **PowerShell**，直接粘贴运行这一行（自动下载到 `%USERPROFILE%\context-screen`、创建虚拟环境、安装依赖、配置 Blender 导出插件，并以 **`pythonw.exe` 无黑框静默启动**）：
+
+```powershell
+irm https://raw.githubusercontent.com/XXXAbit7/context-screen/main/one-line-install.ps1 | iex
+```
+
+> 首次使用记得在手机上开启「USB 调试」；如需显示 Antigravity 额度，请配套安装 **[Agy Lite](https://github.com/XXXAbit7/agy-lite)**。
+
+---
+
 ## 小白 5 分钟上手小教程
 
 只需要 **1 台 Windows 电脑 + 1 部闲置安卓手机 + 1 根数据线**，不用同 Wi-Fi，不用装驱动：

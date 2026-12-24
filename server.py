@@ -14,6 +14,7 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 import urllib.parse
@@ -1685,6 +1686,17 @@ def main() -> None:
 
     server = ThreadingHTTPServer((args.host, args.port), make_handler(collector))
     server.daemon_threads = True
+
+    if sys.stdout is None:
+        try:
+            sys.stdout = open(BASE_DIR / "server.log", "a", encoding="utf-8", buffering=1)
+        except Exception:
+            sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        try:
+            sys.stderr = open(BASE_DIR / "server.err.log", "a", encoding="utf-8", buffering=1)
+        except Exception:
+            sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
     print(
         f"PC Context Monitor ready: http://{args.host}:{args.port}/ (agy-lite auto-detect enabled)",
