@@ -12,8 +12,8 @@
     <img src="https://img.shields.io/badge/license-MIT-F59E0B?style=flat-square" alt="MIT License" />
   </p>
   <p>
+    <a href="https://github.com/XXXAbit7/context-screen/releases/latest"><strong>下载免安装版</strong></a> ·
     <a href="#手机端准备推荐必看">手机端准备</a> ·
-    <a href="#一行代码快速安装推荐">一行安装</a> ·
     <a href="#核心亮点">核心亮点</a> ·
     <a href="#小白-5-分钟上手小教程">上手小教程</a> ·
     <a href="#配套插件-agy-lite必须看">配套插件 Agy Lite</a> ·
@@ -21,6 +21,16 @@
     <a href="#配置文件-configjson">配置说明</a>
   </p>
 </div>
+
+---
+
+## 📦 直接下载免安装完整包（最推荐 · 双击即用）
+
+> **[➡️ 点击前往 Releases 下载 `ContextScreen-v1.0.0-win64.zip`](https://github.com/XXXAbit7/context-screen/releases/latest)**（仅 `10.5 MB`）
+
+- **已内置 `adb.exe`**（无需单独安装 Android Platform Tools）
+- **无需装 Python、无需装 Go、无黑框弹窗**
+- **用法**：下载解压 → 手机开「USB 调试」插线 → **双击 `context-screen.exe`** 即可静默启动并在手机自动打开监控面板！
 
 ---
 
