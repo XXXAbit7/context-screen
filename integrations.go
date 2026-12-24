@@ -770,7 +770,98 @@ func queryPeripherals(cfg PeripheralsCfg) []PeripheralItem {
 			out = append(out, *kb)
 		}
 	}
+
+	// Generic Windows Bluetooth / PnP battery auto-detection (cached 15s)
+	btItems := queryBluetoothBatteries()
+	for _, bt := range btItems {
+		dup := false
+		btLow := strings.ToLower(bt.Name)
+		for _, ex := range out {
+			exLow := strings.ToLower(ex.Name)
+			if strings.Contains(btLow, "razer") && strings.Contains(ex.Source, "Razer") {
+				dup = true
+				break
+			}
+			if btLow != "" && (btLow == exLow || strings.Contains(btLow, exLow) || strings.Contains(exLow, btLow)) {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			out = append(out, bt)
+		}
+	}
 	return out
+}
+
+var (
+	btMu       sync.Mutex
+	btTs       time.Time
+	btCache    []PeripheralItem
+	btFetching bool
+)
+
+func queryBluetoothBatteries() []PeripheralItem {
+	btMu.Lock()
+	cp := append([]PeripheralItem(nil), btCache...)
+	needRefresh := !btFetching && (btTs.IsZero() || time.Since(btTs) >= 20*time.Second)
+	if needRefresh {
+		btFetching = true
+		go refreshBluetoothBatteriesAsync()
+	}
+	btMu.Unlock()
+	return cp
+}
+
+func refreshBluetoothBatteriesAsync() {
+	ps := `$ErrorActionPreference='SilentlyContinue';$key='{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2';$res=@();$devs=Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -like 'BTHENUM\*' -or $_.InstanceId -like 'BTHLEDEVICE\*' -or $_.Class -in @('Bluetooth','MEDIA') };foreach($d in $devs){$p=Get-PnpDeviceProperty -InstanceId $d.InstanceId -KeyName $key;if($p -and $null -ne $p.Data){$lvl=[int]$p.Data;if($lvl -ge 0 -and $lvl -le 100){$res+=[PSCustomObject]@{id=$d.InstanceId;name=$d.FriendlyName;level=$lvl}}}};if($res.Count -gt 0){$res | ConvertTo-Json -Compress}`
+	cmd := exec.Command("powershell", "-NoProfile", "-Command", ps)
+	hideWindow(cmd)
+	b, err := cmd.Output()
+	var items []PeripheralItem
+	if err == nil && len(bytes.TrimSpace(b)) > 0 {
+		raw := bytes.TrimSpace(b)
+		var arr []struct {
+			ID    string `json:"id"`
+			Name  string `json:"name"`
+			Level int    `json:"level"`
+		}
+		if raw[0] == '{' {
+			var one struct {
+				ID    string `json:"id"`
+				Name  string `json:"name"`
+				Level int    `json:"level"`
+			}
+			if json.Unmarshal(raw, &one) == nil && one.Name != "" {
+				arr = append(arr, one)
+			}
+		} else {
+			_ = json.Unmarshal(raw, &arr)
+		}
+		seen := map[string]bool{}
+		for _, it := range arr {
+			nm := strings.TrimSpace(it.Name)
+			if nm == "" || seen[nm] {
+				continue
+			}
+			seen[nm] = true
+			lvl := it.Level
+			items = append(items, PeripheralItem{
+				Slot:   "bt_" + strconv.Itoa(len(items)),
+				Kind:   guessRazerKind(nm, ""),
+				Name:   nm,
+				Level:  &lvl,
+				Status: "蓝牙在线",
+				Online: true,
+				Source: "Windows BT",
+			})
+		}
+	}
+	btMu.Lock()
+	btTs = time.Now()
+	btCache = items
+	btFetching = false
+	btMu.Unlock()
 }
 
 // ---------------- Blender / Illustrator / Browser helpers ----------------

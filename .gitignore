@@ -13,6 +13,7 @@ blender_stats.json
 agy_quota.json
 weather_location.json
 config.json
+my_pc_info.txt
 
 # Android platform-tools binaries (install via winget or download locally)
 tools/platform-tools/

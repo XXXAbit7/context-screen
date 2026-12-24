@@ -78,7 +78,7 @@
 - **零内核驱动、零注入**：纯用户态运行，不装 `WinRing0`/`PawnIO` 等驱动，不注入游戏进程；FPS 通过官方 NVIDIA FrameViewSDK `PresentMon_x64.exe` ETW 零侵入采集。
 - **USB `adb reverse` 直连 + 拔插自动重连**：不依赖 Wi-Fi、不暴露局域网端口；内置 `AdbReconnectWatchdog`，手机拔插后几秒内自动恢复转发并拉起面板。
 - **OLED 纯黑极简 + 超低开销**：自带微距像素偏移防烧屏与屏幕常亮。现已提供 **Go 零依赖单文件后端**（直连 `nvml.dll`，无黑框、免装 Python），实测整机 CPU 仅 **`~0.1%`**、物理内存 **`~48 MB`**（含 `adb.exe` 共 `~64 MB`）。
-- **外设电量探测（诚实说明）**：**雷蛇 Razer Synapse 4** 可自动探测日志中所有带 `powerStatus` 的无线设备；**贱驴 R2** 精确适配有线/2.4G；**罗技 / 赛睿 / ROG / 雷柏 / 蓝牙耳机等其它品牌暂未内置**，可用 [AI_CUSTOMIZE.md](./AI_CUSTOMIZE.md) 中的模板一键让 AI 帮你的设备加适配器。
+- **外设电量探测（诚实说明）**：**Windows 标准蓝牙设备**（蓝牙耳机/手柄等）与 **雷蛇 Razer Synapse 4** 无线设备均自动探测；**贱驴 R2** 精确适配有线/2.4G；**罗技 / 赛睿 / ROG / 雷柏等私有 2.4G 暂未内置**，可用 **`导出本机信息给AI.bat`** + [AI_CUSTOMIZE.md](./AI_CUSTOMIZE.md) 一键让任意对话 AI 帮你的设备加适配器。
 
 ---
 
@@ -148,7 +148,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 
 想自己让 AI 帮你新增软件模式（如 VS Code、PR、Figma）、适配你自己的无线键鼠耳机（如罗技、赛睿、雷柏、蓝牙耳机）、或调整排版配色？
 
-> 🔗 **直接打开 👉 [`AI_CUSTOMIZE.md`](./AI_CUSTOMIZE.md)**（已写好「**丢哪些文件给 AI + 4 套直接复制即用的提示词模板 + JSON 接口协议 + 重编译命令**」）。
+> 🔗 **直接打开 👉 [`AI_CUSTOMIZE.md`](./AI_CUSTOMIZE.md)**（用网页版对话 AI 也可先双击 **`导出本机信息给AI.bat`** 生成隐私安全的 `my_pc_info.txt`，再连同模板丢给 ChatGPT / DeepSeek / 豆包 / Claude 即可）。
 
 ---
 
