@@ -3,6 +3,9 @@
 __pycache__/
 *.py[cod]
 
+# Build output (single Go binary)
+context-screen.exe
+
 # Runtime logs & local state
 *.log
 snapshots/

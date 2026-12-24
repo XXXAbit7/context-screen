@@ -66,7 +66,7 @@
 - **7 大软件情境模式自动切换**：点击顶部 Logo 也可手动锁定/循环切换模式。
 - **零内核驱动、零注入**：纯用户态运行，不装 `WinRing0`/`PawnIO` 等驱动，不注入游戏进程；FPS 通过官方 NVIDIA FrameViewSDK `PresentMon_x64.exe` ETW 零侵入采集。
 - **USB `adb reverse` 直连 + 拔插自动重连**：不依赖 Wi-Fi、不暴露局域网端口；内置 `AdbReconnectWatchdog`，手机拔插后几秒内自动恢复转发并拉起面板。
-- **OLED 纯黑极简 + 超低开销**：自带微距像素偏移防烧屏与屏幕常亮，常驻仅约 `~72 MB` 内存、`~0.5%` CPU。
+- **OLED 纯黑极简 + 超低开销**：自带微距像素偏移防烧屏与屏幕常亮。现已提供 **Go 零依赖单文件后端**（直连 `nvml.dll`，无黑框、免装 Python），实测整机 CPU 仅 **`~0.1%`**、物理内存 **`~48 MB`**（含 `adb.exe` 共 `~64 MB`）。
 - **外设电量自动探测**：自动扫描 Razer Synapse 4 日志中**所有**带 `powerStatus` 的设备（无需硬编码型号/PID）；兼容贱驴 R2 键盘（有线显示满格绿条，2.4G 走只读 `HID 0xF7` 电量查询）。
 
 ---
@@ -80,6 +80,25 @@ irm https://raw.githubusercontent.com/XXXAbit7/context-screen/main/one-line-inst
 ```
 
 > 首次使用记得在手机上开启「USB 调试」；如需显示 Antigravity 额度，请配套安装 **[Agy Lite](https://github.com/XXXAbit7/agy-lite)**。
+
+---
+
+## Go 单文件构建（免装 Python，强烈推荐）
+
+本项目已提供**零第三方依赖**的 Go 后端（`go.mod` / `main.go` / `sys_win.go` / `integrations.go` / `config.go`），前端 `static/phone.html` 与透明 PNG Logo 全部通过 `//go:embed` 内嵌进单个 `.exe`，且直连 **`nvml.dll`**（无 `nvidia-smi` 子进程、无黑框）：
+
+```powershell
+# 编译无窗口单文件 context-screen.exe（不要加 -s -w，避免部分杀软误报）
+go build -ldflags "-H windowsgui" -o context-screen.exe .
+
+# 运行（start.ps1 会自动优先启动 context-screen.exe）
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
+
+| 版本 | 物理内存 (RSS, 含 `adb.exe`) | 整机 CPU（32 线程） | 依赖 |
+| :--- | :---: | :---: | :--- |
+| **Go 单文件版** | **`64.3 MB`**（主进程 `47.9 MB`） | **`~0.12%`** | **零依赖、无黑框、直连 NVML** |
+| Python 原版 (`server.py`) | `76.0 MB`（主进程 `51.7 MB`） | `~0.73%` | 需 Python + `psutil` + `hidapi` |
 
 ---
 
